@@ -33,8 +33,11 @@ android {
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['.']
+            java.exclude '**/build/**', '**/.github/**', '**/.git/**'
             res.srcDirs = ['.']
+            res.exclude '**/build/**', '**/.github/**', '**/.git/**'
             assets.srcDirs = ['.']
+            assets.exclude '**/build/**', '**/.github/**', '**/.git/**'
         }
     }
 
