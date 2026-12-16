@@ -13,7 +13,7 @@ while [ -h "$app_path" ]; do
 done
 APP_HOME=$(cd "$(dirname "$app_path")" && pwd -P) || exit 1
 
-CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
+CLASSPATH=$APP_HOME/gradle-wrapper.jar
 
 if [ -n "$JAVA_HOME" ]; then
     if [ -x "$JAVA_HOME/jre/sh/java" ]; then
