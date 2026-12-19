@@ -31,12 +31,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TextSpectrum-debug-APK
-          path: build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
       - name: Upload release AAB
         uses: actions/upload-artifact@v4
         with:
           name: TextSpectrum-release-AAB
-          path: build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
