@@ -1,11 +1,17 @@
 package com.textspectrum.app;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -26,6 +32,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int FILE_CHOOSER_REQUEST = 1001;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -73,6 +81,8 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new NativeBridge(), "Native");
         webView.addJavascriptInterface(new NativeBridge(), "AndroidKeyboard");
         webView.addJavascriptInterface(new NativeBridge(), "AndroidInterface");
+        // Alias so JS can also call AndroidClipboard.getClipboard()
+        webView.addJavascriptInterface(new NativeBridge(), "AndroidClipboard");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -102,10 +112,35 @@ public class MainActivity extends AppCompatActivity {
                         consoleMessage.message() + " -- line " + consoleMessage.lineNumber());
                 return true;
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                MainActivity.this.filePathCallback = filePathCallback;
+                Intent intent = fileChooserParams.createIntent();
+                try {
+                    startActivityForResult(intent, FILE_CHOOSER_REQUEST);
+                } catch (Exception e) {
+                    MainActivity.this.filePathCallback = null;
+                    return false;
+                }
+                return true;
+            }
         });
 
         // Load the designed UI (all icons & features preserved)
         webView.loadUrl("file:///android_asset/TextSpectrum-Keyboard.html");
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            if (filePathCallback != null) {
+                Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+            }
+        }
     }
 
     @Override
@@ -159,6 +194,32 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void log(String msg) {
             android.util.Log.d("TextSpectrumJS", msg);
+        }
+
+        @JavascriptInterface
+        public String getClipboard() {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence t = cm.getPrimaryClip().getItemAt(0).getText();
+                    return t != null ? t.toString() : "";
+                }
+            } catch (Exception e) {
+                android.util.Log.d("TextSpectrum", "getClipboard failed: " + e.getMessage());
+            }
+            return "";
+        }
+
+        @JavascriptInterface
+        public void setClipboard(String text) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("TextSpectrum", text == null ? "" : text));
+                }
+            } catch (Exception e) {
+                android.util.Log.d("TextSpectrum", "setClipboard failed: " + e.getMessage());
+            }
         }
 
         // Compatibility stubs from previous IME version (no-ops in standalone)

@@ -1080,10 +1080,41 @@ const searchResultsContainer = document.getElementById('search-results');
 const kbTopBanner = document.getElementById('kb-top-banner');
 /* ===== MENU PANEL FUNCTIONS ===== */
 function openClipboard() {
-  console.log('Clipboard opened');
-  // Later: (A) upload images  (B) upload documents  (C) copy & paste history
+  let panel = document.getElementById('clipboard-panel');
+  if (panel) {
+    panel.style.display = 'block';
+    panel.classList.remove('hidden');
+  }
 }
 
+function doPaste() {
+  let text = "";
+  try {
+    if (window.Native && Native.getClipboard) {
+      text = Native.getClipboard();
+    }
+  } catch(e) {}
+  if (text) {
+    let input = document.getElementById('messageInput');
+    if (input) {
+      input.value += text;
+      input.focus();
+    }
+    // close panel after paste
+    let panel = document.getElementById('clipboard-panel');
+    if (panel) panel.style.display = 'none';
+  } else {
+    if (window.Native) Native.showToast("Clipboard is empty");
+  }
+}
+
+function doCopySelected() {
+  let input = document.getElementById('messageInput');
+  if (input && input.value && window.Native) {
+    Native.setClipboard(input.value);
+    Native.showToast("Copied");
+  }
+}
 function openGifs() {
   console.log('GIFs opened');
   // Later: 10 most common GIFs
