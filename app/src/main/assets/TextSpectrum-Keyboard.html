@@ -1581,20 +1581,21 @@ function closeClipboardPanel() {
 }
 
 function pasteFromClipboard() {
-  if (navigator.clipboard && navigator.clipboard.readText) {
-    navigator.clipboard.readText()
-      .then(text => {
-        if (text && text.trim()) {
-          insertText(text);
-        } else {
-          alert('Clipboard is empty');
-        }
-      })
-      .catch(() => {
-        alert('Could not read clipboard.\nPlease long-press in the message bar and choose Paste.');
-      });
+  let text = "";
+  try {
+    if (window.Native && Native.getClipboard) {
+      text = Native.getClipboard();
+    }
+  } catch(e) {}
+
+  if (text && text.trim()) {
+    insertText(text);
   } else {
-    alert('Please long-press in the message bar and choose Paste.');
+    if (window.Native) {
+      Native.showToast("Clipboard is empty");
+    } else {
+      alert('Clipboard is empty');
+    }
   }
 }
 
