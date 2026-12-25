@@ -448,7 +448,7 @@
     <div id="search-variants-panel" class="search-variants-sub-panel hidden">
       <div class="sub-panel-header">
         <span>Select Variant:</span>
-        <button id="close-sub-panel-btn"><img src="arrow-right.png"style"="width:32px;height:32px"></button>
+        <button id="close-sub-panel-btn"><img src="arrow-right.png" style"="width:32px;height:32px"></button>
       </div>
       <div id="search-panel-options" class="sub-panel-options"></div>
     </div>
@@ -788,7 +788,7 @@
       <span style="font-size:22px;">📋</span>
       <div>
         <div style="font-weight:600;">Paste</div>
-        <div style="font-size:12px; color:var(--text-muted);">Paste text from clipboard</div>
+        <div style="font-size:12px; color:var(--text-muted);">Open to paste text from clipboard</div>
       </div>
     </button>
 
@@ -808,6 +808,17 @@
       </div>
     </button>
 
+  </div>
+</div>
+<!-- ===== CLIP SUB-PANEL ===== -->
+<div id="clip-subpanel" class="search-variants-sub-panel hidden" style="width:80%;">
+  <div class="sub-panel-header">
+    <span>Saved Clips</span>
+    <button id="close-clip-subpanel" style="background:none; border:none; cursor:pointer;"><img src="arrow-right.png" style="width:32px;height:32px"></button>
+  </div>
+  <div class="sub-panel-options" style="display:flex; gap:8px; height:100%;">
+    <div id="clip-list" style="flex:1; display:flex; flex-direction:column; gap:8px; overflow-y:auto;"></div>
+    <button id="device-paste-btn" style="width:48px; flex-shrink:0; background:var(--bg-main, #222); border:1px solid var(--border-color); border-radius:12px; color:var(--text-main); cursor:pointer; font-size:20px;">📋</button>
   </div>
 </div>
 <!-- ===== SETTINGS PANEL ===== -->
@@ -845,6 +856,7 @@
     </a>
   </div>
 </div>
+<script>window.addEventListener('error',function(e){alert(e.message+' Line: '+e.lineno);});</script>
 <script>
 
 /* ===== SUPABASE ENCRYPTED MESSAGING =====
@@ -1036,9 +1048,8 @@ function injectReceivedMessage(text, hexColor, toneLabel, sender, createdAt) {
   globalMessageRegistry.push({ id: nodeID, date: 'Today', time: timeStr, sender: sender || 'Peer', text, hex: hexColor, tone: toneLabel });
   if (typeof attachToneListener === 'function') attachToneListener(bubble, toneLabel);
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
-
-
 // PWA Service Worker for TextSpectrum™
 if ('serviceWorker' in navigator) {
 }
@@ -1086,35 +1097,92 @@ function openClipboard() {
     panel.classList.remove('hidden');
   }
 }
+function getClips() {
+  try { return JSON.parse(localStorage.getItem('savedClips') || '[]'); }
+  catch(e) { return []; }
+}
+function saveClip(text, color) {
+  let clips = getClips();
+  clips.unshift({ text: text, color: color || null });
+  localStorage.setItem('savedClips', JSON.stringify(clips.slice(0, 50)));
+}
+function renderClips() {
+  let list = document.getElementById('clip-list');
+  list.innerHTML = '';
+  let clips = getClips();
+  if (!clips.length) {
+    list.innerHTML = '<div style="color:var(--text-muted); font-size:14px; padding:8px;">No saved clips yet. Type a message, pick a colour, tap Copy.</div>';
+    return;
+  }
+  clips.forEach((clip, i) => {
+    let row = document.createElement('div');
+    row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px; border:1px solid var(--border-color); border-radius:12px; cursor:pointer;';
+    let label = document.createElement('span');
+    label.textContent = clip.text;
+    label.style.color = clip.color || 'var(--text-main)';
+    label.style.wordBreak = 'break-word';
+    let del = document.createElement('span');
+    del.textContent = '✕';
+    del.style.cssText = 'color:var(--text-muted); flex-shrink:0; padding:4px;';
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      let c = getClips(); c.splice(i, 1);
+      localStorage.setItem('savedClips', JSON.stringify(c));
+      renderClips();
+    });
+    row.appendChild(label);
+    row.appendChild(del);
+    row.addEventListener('click', () => {
+      if (clip.color) activeToneColor = clip.color;
+      let inp = document.getElementById('message-input');
+inp.value = clip.text;
 
+inp.focus();
+      let orig = globalMessageRegistry.find(m => m.text === clip.text && m.hex && m.hex !== '#3a3a44');
+if (orig) {
+  activeToneColor = orig.hex;
+  document.getElementById('message-input').style.color = orig.hex;
+}
+      document.getElementById('clip-subpanel').classList.add('hidden');
+      document.getElementById('clipboard-panel').style.display = 'none';
+    });
+  
+   
+    list.appendChild(row);
+  });
+}
 function doPaste() {
+  renderClips();
+  document.getElementById('clip-subpanel').classList.remove('hidden');
+}
+function doDevicePaste() {
   let text = "";
   try {
-    if (window.Native && Native.getClipboard) {
-      text = Native.getClipboard();
-    }
+    if (window.Native && Native.getClipboard) text = Native.getClipboard();
   } catch(e) {}
   if (text) {
     let input = document.getElementById('messageInput');
-    if (input) {
-      input.value += text;
-      input.focus();
-    }
-    // close panel after paste
-    let panel = document.getElementById('clipboard-panel');
-    if (panel) panel.style.display = 'none';
-  } else {
-    if (window.Native) Native.showToast("Clipboard is empty");
+    if (input.value && !input.value.endsWith(' ')) input.value += ' ';
+    input.value += text;
+    document.getElementById('clip-subpanel').classList.add('hidden');
+    document.getElementById('clipboard-panel').style.display = 'none';
+    input.focus();
+  } else if (window.Native) {
+    Native.showToast("Clipboard is empty");
   }
 }
-
 function doCopySelected() {
   let input = document.getElementById('messageInput');
   if (input && input.value && window.Native) {
     Native.setClipboard(input.value);
+    saveClip(input.value, activeToneColor);
     Native.showToast("Copied");
   }
 }
+document.getElementById('close-clip-subpanel').addEventListener('click', () => {
+  document.getElementById('clip-subpanel').classList.add('hidden');
+});
+document.getElementById('device-paste-btn').addEventListener('click', doDevicePaste);
 function openGifs() {
   console.log('GIFs opened');
   // Later: 10 most common GIFs
@@ -1209,7 +1277,7 @@ function openStickers() {
     item.appendChild(img);
     item.addEventListener('click', () => {
       // Send sticker directly to chat (like normal messaging apps)
-      sendSticker(index + 1);
+            sendSticker(index + 1);
       closeStickersPanel();
     });
     grid.appendChild(item);
@@ -1276,6 +1344,7 @@ function sendSticker(num) {
   });
 
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
 function openTools() {
   const panel = document.getElementById('tools-panel');
@@ -1379,6 +1448,7 @@ function sendImageMessage(dataUrl) {
   });
 
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
 
 function selectMessagesTool() {
@@ -1387,9 +1457,7 @@ function selectMessagesTool() {
     alert('No messages to select');
     return;
   }
-
-  let selected = [];
-
+let selected = [];
   messages.forEach(msg => {
     msg.style.outline = '2px solid transparent';
     msg.style.cursor = 'pointer';
@@ -1442,10 +1510,20 @@ function selectMessagesTool() {
   };
 
   document.getElementById('delete-selected').onclick = () => {
-    selected.forEach(msg => msg.remove());
+    selected.forEach(msg => {
+      const el = msg.id ? msg : msg.querySelector('[id]');
+      if (el) globalMessageRegistry = globalMessageRegistry.filter(m => m.id !== el.id);
+      msg.remove();
+    });
+        document.querySelectorAll('.date-divider').forEach(d => {
+      const n = d.nextElementSibling;
+      if (!n || n.classList.contains('date-divider')) d.remove();
+    });
+    const divs = document.querySelectorAll('.date-divider');
+    lastRenderedDateStr = divs.length ? divs[divs.length - 1].textContent : null;
     cleanupSelectMode();
+    saveChat();
   };
-
   document.getElementById('cancel-select').onclick = cleanupSelectMode;
 
   function cleanupSelectMode() {
@@ -1471,7 +1549,10 @@ function selectAllMessagesTool() {
     forwardMessages([...messages]);
   } else {
     messages.forEach(msg => msg.remove());
+    document.querySelectorAll('.date-divider').forEach(d => d.remove());
+lastRenderedDateStr = null;
     globalMessageRegistry = [];
+    saveChat();
     alert('All messages deleted');
   }
 }
@@ -1520,27 +1601,19 @@ const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinut
   chatStream.scrollTop = chatStream.scrollHeight;
   alert(`${selectedMsgs.length} message(s) forwarded`);
 }
-
 /* ===== COPY FUNCTION ===== */
 function copyMessages(selectedMsgs) {
-  const texts = selectedMsgs.map(msg => {
+  let saved = 0;
+  selectedMsgs.forEach(msg => {
     const bubble = msg.querySelector('.msg');
-    return bubble ? bubble.innerText.trim() : '';
-  }).filter(t => t);
-
-  const finalText = texts.join('\n\n');
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(finalText).then(() => {
-      alert(`${selectedMsgs.length} message(s) copied to clipboard`);
-    }).catch(() => {
-      fallbackCopy(finalText);
-    });
-  } else {
-    fallbackCopy(finalText);
-  }
+    if (!bubble) return;
+    const text = bubble.innerText.trim();
+    if (!text) return;
+    saveClip(text, bubble.style.color || null);
+    saved++;
+  });
+  alert(saved + ' message(s) saved to clips');
 }
-
 function fallbackCopy(text) {
   const textarea = document.createElement('textarea');
   textarea.value = text;
@@ -1561,8 +1634,7 @@ function openClipboard() {
     btn.onclick = () => {
       const action = btn.dataset.action;
       closeClipboardPanel();
-
-      if (action === 'paste') pasteFromClipboard();
+if (action === 'paste') doPaste();
       if (action === 'upload-document') uploadFile('.pdf,.doc,.docx,.txt,.xls,.xlsx', 'document');
       if (action === 'upload-video') uploadFile('video/*', 'video');
     };
@@ -1617,7 +1689,31 @@ function uploadFile(accept, type) {
   };
   input.click();
 }
-
+function saveChat() {
+  try {
+    localStorage.setItem('ts_chatHTML', chatStream.innerHTML);
+    localStorage.setItem('ts_registry', JSON.stringify(globalMessageRegistry));
+    localStorage.setItem('ts_counter', String(messageCounter));
+  } catch(e) {
+    console.log('Save failed - storage full?', e);
+  }
+}
+function loadChat() {
+  try {
+    let html = localStorage.getItem('ts_chatHTML');
+    let reg = localStorage.getItem('ts_registry');
+    let counter = localStorage.getItem('ts_counter');
+    if (html) chatStream.innerHTML = html;
+    if (reg) {
+      globalMessageRegistry.length = 0;
+      globalMessageRegistry.push(...JSON.parse(reg));
+    }
+    globalMessageRegistry.forEach(m=>{let el=document.getElementById(m.id); if(el&&m.tone) attachToneListener(el,m.tone);});
+    if (counter) messageCounter = parseInt(counter) || 0;
+    chatStream.scrollTop = chatStream.scrollHeight;
+  } catch(e) {}
+}
+loadChat();
 function sendVideoMessage(dataUrl, fileName) {
   messageCounter++;
   const nodeID = `msg-${messageCounter}`;
@@ -1667,10 +1763,9 @@ function sendVideoMessage(dataUrl, fileName) {
     hex: '#3a3a44',
     tone: 'Video'
   });
-
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
-
 function sendDocumentMessage(fileName) {
   messageCounter++;
   const nodeID = `msg-${messageCounter}`;
@@ -1717,6 +1812,7 @@ function sendDocumentMessage(fileName) {
   });
 
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
 function openSettings() {
   const panel = document.getElementById('settings-panel');
@@ -1935,6 +2031,7 @@ function processOutgoing() {
   updatePredictions('');
   messageInput.style.height = '42px';
   chatStream.scrollTop = chatStream.scrollHeight;
+  saveChat();
 }
 
 function injectMockHistoryNode(dateStr, timeStr, sender, text, hexColor, toneLabel) {
@@ -1966,6 +2063,7 @@ function injectMockHistoryNode(dateStr, timeStr, sender, text, hexColor, toneLab
 }
 
 function attachToneListener(elem, label) {
+elem.dataset.tone=label;
   elem.addEventListener('click', () => {
     toneBanner.textContent = `Tone: ${label}`;
     toneBanner.classList.remove('hidden');
@@ -2059,11 +2157,14 @@ function filterByHex(hexTarget, toneLabel) {
     searchResultsContainer.appendChild(row);
   });
 }
-
 function setupThemeToggler() {
+  const el = document.documentElement;
+  const saved = localStorage.getItem('theme');
+  if (saved) el.setAttribute('data-theme', saved);
   themeToggle.addEventListener('click', () => {
-    const el = document.documentElement;
-    el.setAttribute('data-theme', el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    const next = el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    el.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
   });
 }
 
