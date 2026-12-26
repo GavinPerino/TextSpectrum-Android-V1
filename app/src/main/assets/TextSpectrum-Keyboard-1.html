@@ -1735,8 +1735,33 @@ function loadChat() {
       globalMessageRegistry.length = 0;
       globalMessageRegistry.push(...JSON.parse(reg));
     }
-    globalMessageRegistry.forEach(m=>{let el=document.getElementById(m.id); if(el&&m.tone) attachToneListener(el,m.tone);});
     if (counter) messageCounter = parseInt(counter) || 0;
+
+    // Convert any leftover [sticker:N] text bubbles into images
+    chatStream.querySelectorAll('.msg').forEach(bubble => {
+      const t = (bubble.textContent || '').trim();
+      const m = /^\[sticker:(\d+)\]$/.exec(t);
+      if (m && !bubble.querySelector('img')) {
+        bubble.textContent = '';
+        bubble.style.backgroundColor = 'transparent';
+        bubble.style.padding = '4px';
+        bubble.style.border = 'none';
+        const img = document.createElement('img');
+        img.src = 'sticker' + m[1] + '.png';
+        img.alt = 'Sticker ' + m[1];
+        img.style.maxWidth = '140px';
+        img.style.maxHeight = '140px';
+        img.style.display = 'block';
+        img.style.borderRadius = '12px';
+        img.onerror = () => { bubble.textContent = '🖼️'; bubble.style.fontSize = '48px'; };
+        bubble.appendChild(img);
+      }
+    });
+
+    globalMessageRegistry.forEach(m => {
+      let el = document.getElementById(m.id);
+      if (el && m.tone) attachToneListener(el, m.tone);
+    });
     chatStream.scrollTop = chatStream.scrollHeight;
   } catch(e) {}
 }
@@ -2072,10 +2097,27 @@ function injectMockHistoryNode(dateStr, timeStr, sender, text, hexColor, toneLab
 
   const bubble = document.createElement('div');
   bubble.className = 'msg';
-  bubble.textContent = text;
-  bubble.style.backgroundColor = hexColor + '33';
-  bubble.style.color = hexColor;
-  bubble.style.border = '1px solid var(--border-color)';
+
+  const stickerMatch = /^\[sticker:(\d+)\]$/.exec(text || '');
+  if (stickerMatch) {
+    bubble.style.backgroundColor = 'transparent';
+    bubble.style.padding = '4px';
+    bubble.style.border = 'none';
+    const img = document.createElement('img');
+    img.src = 'sticker' + stickerMatch[1] + '.png';
+    img.alt = 'Sticker ' + stickerMatch[1];
+    img.style.maxWidth = '140px';
+    img.style.maxHeight = '140px';
+    img.style.display = 'block';
+    img.style.borderRadius = '12px';
+    img.onerror = () => { bubble.textContent = '🖼️'; bubble.style.fontSize = '48px'; };
+    bubble.appendChild(img);
+  } else {
+    bubble.textContent = text;
+    bubble.style.backgroundColor = (hexColor || '#3a3a44') + '33';
+    bubble.style.color = hexColor || '#fff';
+    bubble.style.border = '1px solid var(--border-color)';
+  }
 
   const timeTag = document.createElement('div');
   timeTag.className = 'msg-time';
