@@ -85,14 +85,18 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new NativeBridge(), "AndroidClipboard");
 
         webView.setWebViewClient(new WebViewClient() {
-            @Override
+              @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Keep navigation inside the app
                 String url = request.getUrl().toString();
-                if (url.startsWith("file://") || url.startsWith("https://") || url.startsWith("http://")) {
-                    return false;
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception e) {
+                        android.util.Log.d("TextSpectrum", "No browser for " + url);
+                    }
+                    return true;
                 }
-                return true;
+                return !url.startsWith("file://");
             }
 
             @Override

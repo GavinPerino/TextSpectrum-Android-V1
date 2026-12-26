@@ -1024,6 +1024,13 @@ async function pushEncryptedMessage(txt, hex, tone) {
       tone: tone || null
     }).select('id').single();
     if (error) { console.error('Supabase insert error', error); return null; }
+        if (data && data.id) {
+      const seenS = JSON.parse(localStorage.getItem('ts_seen_ids') || '[]');
+      if (!seenS.includes(data.id)) {
+        seenS.push(data.id);
+        localStorage.setItem('ts_seen_ids', JSON.stringify(seenS.slice(-500)));
+      }
+    }
     return data.id;
   } catch (e) {
     console.error('pushEncryptedMessage', e);
