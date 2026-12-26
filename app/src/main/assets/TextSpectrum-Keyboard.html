@@ -882,7 +882,7 @@ const SUPABASE_URL = localStorage.getItem('ts_supabase_url') || 'https://xycrfdo
 const SUPABASE_ANON_KEY = localStorage.getItem('ts_supabase_key') || 'sb_publishable_xewy5h1LWWdveKPB5nBLwQ_6q5B7U3j';
 const TS_ROOM = localStorage.getItem('ts_room') || 'global';
 const TS_SENDER = localStorage.getItem('ts_sender') || ('User-' + Math.random().toString(36).slice(2, 8));
-
+localStorage.setItem('ts_sender', TS_SENDER);
 let supabaseClient = null;
 let cryptoKey = null;
 let supabaseReady = false;
@@ -972,6 +972,9 @@ async function initSupabase() {
       }, async (payload) => {
         const row = payload.new;
         if (!row || row.sender === TS_SENDER) return; // skip own echoes
+        const seen = JSON.parse(localStorage.getItem('ts_seen_ids') || '[]');
+if (row.id && seen.includes(row.id)) return;
+if (row.id) { seen.push(row.id); localStorage.setItem('ts_seen_ids', JSON.stringify(seen.slice(-500))); }
         const plain = await decryptText(row.ciphertext, row.iv);
         injectReceivedMessage(plain, row.hex || '#3a3a44', row.tone || 'Neutral', row.sender, row.created_at);
       })
@@ -985,6 +988,9 @@ async function initSupabase() {
       .limit(100);
     if (!error && data) {
       for (const row of data) {
+      const seenH = JSON.parse(localStorage.getItem('ts_seen_ids') || '[]');
+if (row.id && seenH.includes(row.id)) continue;
+if (row.id) { seenH.push(row.id); localStorage.setItem('ts_seen_ids', JSON.stringify(seenH.slice(-500))); }
         const plain = await decryptText(row.ciphertext, row.iv);
         const isMe = row.sender === TS_SENDER;
         const d = row.created_at ? new Date(row.created_at) : new Date();
