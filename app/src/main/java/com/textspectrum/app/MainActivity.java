@@ -20,11 +20,11 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 /**
  * Standalone TextSpectrum messaging app.
@@ -58,11 +58,19 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
         webView = findViewById(R.id.webview);
-         ViewCompat.setOnApplyWindowInsetsListener(webView, (v, windowInsets) -> {
+
+        // Keep the whole app between the status bar and nav bar.
+        // Padding goes on the WebView's parent, not the WebView itself:
+        // WebView ignores its own padding for fixed-position panels,
+        // but padding the parent shrinks the WebView's actual bounds.
+        View rootView = (View) webView.getParent();
+        rootView.setBackgroundColor(0xFF1e1e24);
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return windowInsets;
         });
+
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -92,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new NativeBridge(), "AndroidClipboard");
 
         webView.setWebViewClient(new WebViewClient() {
-              @Override
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 if (url.startsWith("https://") || url.startsWith("http://")) {
