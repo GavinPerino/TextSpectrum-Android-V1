@@ -401,9 +401,31 @@
   background: var(--key-accent);
   color: var(--key-accent-text);
 }
+#msg-alert-popup{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:12px;align-items:center;color:#fff;border-radius:14px;padding:12px;z-index:9999;transform:translateY(-150%);transition:transform .35s ease;border:2px solid transparent;background:linear-gradient(#1f2c34,#1f2c34) padding-box,linear-gradient(90deg,red,orange,yellow,green,blue,indigo,violet) border-box}
+#msg-alert-popup.show{transform:translateY(0)}
+#alert-avatar{width:48px;height:48px;border-radius:10px;overflow:hidden;flex-shrink:0;background:#111b21}
+#alert-avatar svg{width:100%;height:100%;fill:#8696a0}
+#alert-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+#alert-content{min-width:0}
+#alert-sender{font-weight:bold;font-size:15px}
+#alert-text{font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#alert-tone-label{font-size:12px;margin-top:4px}
   </style>
 <body onclick="if(!event.target.closest('#kb, #message-input, #send-btn, #expandBtn, #theme-toggle, #kb-prism-icon, #kb-top-banner, #color-matrix, #variants-panel, #drawer1, #emoji-panel, #stickers-panel, #tools-panel, #clipboard-panel, #settings-panel, #kb-msg-icon, .kb-prism-trigger')){document.getElementById('kb').style.display='none'}">
-
+<div id="msg-alert-popup">
+  <div id="alert-avatar">
+    <svg viewBox="0 0 24 24" width="100%" height="100%">
+      <circle cx="12" cy="8" r="4" fill="#8a9ba5"/>
+      <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z" fill="#8a9ba5"/>
+    </svg>
+    <img id="alert-avatar-img" alt="" style="display:none">
+  </div>
+  <div id="alert-content">
+    <div id="alert-sender">New Message</div>
+    <div id="alert-text"></div>
+    <div id="alert-tone-label">Tone</div>
+  </div>
+</div>
   <!-- ===== TOP: Header (always at top of screen) ===== -->
   <div class="ts-header">
     <button id="menu-btn" style="background:none;border:none;padding:0;cursor:pointer;display:flex;align-items:center;">
@@ -421,7 +443,6 @@
   <div class="chat-stream" id="chat-stream"></div>
 
   <div id="tone-banner" class="tone-banner hidden"></div>
-
   <div id="variants-panel" class="variants-panel hidden">
     <div class="panel-content" id="panel-options"></div>
   </div>
@@ -846,6 +867,14 @@
       <button data-kb="compact">Compact</button>
       <button data-kb="normal" class="active">Normal</button>
       <button data-kb="tall">Tall</button>
+    </div>
+  </div>
+    <!-- Notifications -->
+    <div style="margin-top:28px;">
+    <div style="font-weight:600; margin-bottom:8px;">Notifications</div>
+    <div class="settings-option" id="notif-options">
+      <button id="notifOff" class="active" onclick="setNotifications(false)">Off</button>
+      <button id="notifOn" onclick="setNotifications(true)">On</button>
     </div>
   </div>
   <!-- Privacy Policy -->
@@ -2552,9 +2581,80 @@ function setupCustomKeyboard() {
     }
   });
 }
+/* ===== Instant Alert Tone & Pop-up ===== */
+let alertPopupTimeout = null;
+let sharedAudioCtx = null;
+let alertSoundEnabled = localStorage.getItem('ts_alert_sound') !== 'off';
+
+function unlockAudioEngine() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+}
+document.addEventListener('pointerdown', unlockAudioEngine, { once: true });
 </script>
 <footer style="text-align:center; font-size:12px; padding:10px; opacity:0.8;">
 © 2026 Gavin Perino • TextSpectrum™
 </footer>
+<script>
+let alertTimer = null;
+function showMessageAlert(sender, text, toneLabel, toneColor, profileImg) {
+  document.getElementById('alert-sender').textContent = sender;
+  document.getElementById('alert-text').textContent = text;
+  const label = document.getElementById('alert-tone-label');
+  label.textContent = toneLabel;
+  label.style.color = toneColor;
+  const avatar = document.getElementById('alert-avatar');
+  if (profileImg) {
+    avatar.innerHTML = '<img src="' + profileImg + '">';
+  }
+  const popup = document.getElementById('msg-alert-popup');
+  popup.classList.add('show');
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(function() {
+    popup.classList.remove('show');
+        sendPhoneNotification(sender, text);
+  }, 3000);
+}
+document.getElementById('msg-alert-popup').onclick = function() {
+  this.classList.remove('show');
+};
+function paintNotifButtons() {
+  var on = localStorage.getItem('notifications') === 'on'
+        && ('Notification' in window)
+        && Notification.permission === 'granted';
+  document.getElementById('notifOn').classList.toggle('active', on);
+  document.getElementById('notifOff').classList.toggle('active', !on);
+}
+function setNotifications(wantOn) {
+  if (!wantOn) {
+    localStorage.setItem('notifications', 'off');
+    paintNotifButtons();
+    return;
+  }
+  if (!('Notification' in window)) return;
+  Notification.requestPermission().then(function(result) {
+    localStorage.setItem('notifications', result === 'granted' ? 'on' : 'off');
+    paintNotifButtons();
+  });
+}
+paintNotifButtons();
+function sendPhoneNotification(sender, text) {
+  if (localStorage.getItem('notifications') !== 'on') return;
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  navigator.serviceWorker.ready.then(function(reg) {
+    reg.showNotification(sender, { body: text });
+  });
+}
+(function() {
+  var saved = localStorage.getItem('notifications') || 'off';
+  if (saved === 'off' || Notification.permission === 'granted') {
+    setNotifications(saved);
+  }
+})();
+</script>
+<button onclick="showMessageAlert('Test Sender','Hello from the panel')" style="position:fixed;bottom:20px;left:20px;z-index:9999;padding:12px 20px;">TEST</button>
 </body>
 </html>
