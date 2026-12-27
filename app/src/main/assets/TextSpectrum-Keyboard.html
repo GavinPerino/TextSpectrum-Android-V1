@@ -2490,17 +2490,11 @@ function setupCustomKeyboard() {
     }
 
     if (k.dataset && k.dataset.a === 'del') return;
-    if (k.dataset && k.dataset.a === 'enter') {
-      // Enter key must NEVER send the message.
-      // Prefer native enterKey when running as system IME, otherwise insert newline.
-      if (Native && typeof Native.enterKey === 'function') {
-        Native.enterKey();
-      } else {
-        insertText('\n');
-      }
-      return;
-    }
-
+ if (k.dataset && k.dataset.a === 'enter') {
+  // Enter key must NEVER send the message. Standalone app: insert newline directly.
+  insertText('\n');
+  return;
+}
     // normal key
     if (k.dataset && k.dataset.c !== undefined) {
       if (k.dataset.s && longPressKey) return; // already inserted secondary
