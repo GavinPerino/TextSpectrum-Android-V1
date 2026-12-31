@@ -2599,7 +2599,9 @@ document.addEventListener('pointerdown', unlockAudioEngine, { once: true });
 </footer>
 <script>
 let alertTimer = null;
-function showMessageAlert(sender, text, toneLabel, toneColor, profileImg) {
+function showMessageAlert(sender, text, toneLabel, toneColor, profileImg) {if (window.AndroidInterface) {
+    AndroidInterface.notifyNewMessage(sender, text, String(Date.now()));
+}
   document.getElementById('alert-sender').textContent = sender;
   document.getElementById('alert-text').textContent = text;
   const label = document.getElementById('alert-tone-label');
@@ -2651,7 +2653,7 @@ function sendPhoneNotification(sender, text) {
 (function() {
   var saved = localStorage.getItem('notifications') || 'off';
   if (saved === 'off' || Notification.permission === 'granted') {
-    setNotifications(saved);
+    setNotifications(saved === 'on');
   }
 })();
 </script>

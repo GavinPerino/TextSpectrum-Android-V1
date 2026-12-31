@@ -42,7 +42,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+        ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+    }
+}
         // Edge-to-edge, dark status/nav bars; keyboard starts hidden
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(0xFF1e1e24);
@@ -145,7 +151,6 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
-
         // Load the designed UI (all icons & features preserved)
         webView.loadUrl("file:///android_asset/TextSpectrum-Keyboard.html");
     }
@@ -214,7 +219,15 @@ public class MainActivity extends AppCompatActivity {
         public void log(String msg) {
             android.util.Log.d("TextSpectrumJS", msg);
         }
-
+        @JavascriptInterface
+        public void notifyNewMessage(String title, String body, String id) {
+            String safeTitle = (title == null || title.isEmpty()) ? "TextSpectrum" : title;
+            String safeBody = body == null ? "" : body;
+            String safeId = (id == null || id.isEmpty())
+                    ? String.valueOf(System.currentTimeMillis()) : id;
+            runOnUiThread(() -> new NotificationHelper(MainActivity.this)
+                    .showMessageNotification(safeTitle, safeBody, safeId));
+        }
         @JavascriptInterface
         public String getClipboard() {
             try {
