@@ -14,7 +14,7 @@ import androidx.core.app.NotificationManagerCompat;
 
 public class NotificationHelper {
 
-    public static final String CHANNEL_ID = "messages";
+    public static final String CHANNEL_ID = "messages_v2";
 
     private final Context context;
 
@@ -28,10 +28,6 @@ public class NotificationHelper {
 
         NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-
-        // Delete old channel so the new sound is applied cleanly
-        manager.deleteNotificationChannel(CHANNEL_ID);
-
         // Your custom Pop-up tone
         Uri soundUri = Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.popup_tone);
 
