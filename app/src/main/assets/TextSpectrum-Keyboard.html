@@ -873,8 +873,8 @@
     <div style="margin-top:28px;">
     <div style="font-weight:600; margin-bottom:8px;">Notifications</div>
     <div class="settings-option" id="notif-options">
-      <button id="notifOff" class="active" onclick="setNotifications(false)">Off</button>
-      <button id="notifOn" onclick="setNotifications(true)">On</button>
+                  <button id="notifOffBtn" class="active" onclick="AndroidInterface.openNotificationSettings()">Off</button>
+            <button id="notifOnBtn" onclick="AndroidInterface.openNotificationSettings()">On</button>
     </div>
   </div>
   <!-- Privacy Policy -->
@@ -2622,12 +2622,13 @@ function showMessageAlert(sender, text, toneLabel, toneColor, profileImg) {if (w
 document.getElementById('msg-alert-popup').onclick = function() {
   this.classList.remove('show');
 };
+
 function paintNotifButtons() {
   var on = localStorage.getItem('notifications') === 'on'
         && ('Notification' in window)
         && Notification.permission === 'granted';
-  document.getElementById('notifOn').classList.toggle('active', on);
-  document.getElementById('notifOff').classList.toggle('active', !on);
+  document.getElementById('notifOnBtn').classList.toggle('active', on);
+  document.getElementById('notifOffBtn').classList.toggle('active', !on);
 }
 function setNotifications(wantOn) {
   if (!wantOn) {

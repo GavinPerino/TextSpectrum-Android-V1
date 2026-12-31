@@ -232,7 +232,15 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runOnUiThread(() -> new NotificationHelper(MainActivity.this)
                     .showMessageNotification(safeTitle, safeBody, safeId));
         }
-        @JavascriptInterface
+               @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(() -> {
+                android.content.Intent intent = new android.content.Intent(
+                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                startActivity(intent);
+            });
+        } @JavascriptInterface
         public String getClipboard() {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
