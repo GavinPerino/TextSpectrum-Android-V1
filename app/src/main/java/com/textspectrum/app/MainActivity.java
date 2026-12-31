@@ -240,6 +240,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
                 startActivity(intent);
             });
+        }
+               @JavascriptInterface
+        public boolean areNotificationsEnabled() {
+            return androidx.core.app.NotificationManagerCompat
+                    .from(MainActivity.this).areNotificationsEnabled();
         } @JavascriptInterface
         public String getClipboard() {
             try {

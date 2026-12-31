@@ -2624,12 +2624,19 @@ document.getElementById('msg-alert-popup').onclick = function() {
 };
 
 function paintNotifButtons() {
-  var on = localStorage.getItem('notifications') === 'on'
-        && ('Notification' in window)
-        && Notification.permission === 'granted';
+  var on;
+  if (window.AndroidInterface && AndroidInterface.areNotificationsEnabled) {
+    on = AndroidInterface.areNotificationsEnabled();
+  } else {
+    on = localStorage.getItem('notifications') === 'on';
+  }
   document.getElementById('notifOnBtn').classList.toggle('active', on);
   document.getElementById('notifOffBtn').classList.toggle('active', !on);
 }
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden) paintNotifButtons();
+});
+window.addEventListener('focus', paintNotifButtons);
 function setNotifications(wantOn) {
   if (!wantOn) {
     localStorage.setItem('notifications', 'off');
