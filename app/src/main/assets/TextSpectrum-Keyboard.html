@@ -1107,6 +1107,7 @@ function injectReceivedMessage(text, hexColor, toneLabel, sender, createdAt) {
   if (typeof attachToneListener === 'function') attachToneListener(bubble, toneLabel);
   chatStream.scrollTop = chatStream.scrollHeight;
   saveChat();
+    showMessageAlert(sender || 'New Message', stickerMatch ? 'Sticker' : text, toneLabel || 'Neutral', hexColor || '#ffffff');
 }
 // PWA Service Worker for TextSpectrum™
 if ('serviceWorker' in navigator) {
