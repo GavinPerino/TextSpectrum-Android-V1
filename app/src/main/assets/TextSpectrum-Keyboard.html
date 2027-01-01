@@ -410,6 +410,25 @@
 #alert-sender{font-weight:bold;font-size:15px}
 #alert-text{font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #alert-tone-label{font-size:12px;margin-top:4px}
+/* ===== WHATSAPP STATUS TICKS ===== */
+.msg-status {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.msg-status svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: #8696a0;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.msg-status.read svg {
+  stroke: #53bdeb;
+}
   </style>
 <body onclick="if(!event.target.closest('#kb, #message-input, #send-btn, #expandBtn, #theme-toggle, #kb-prism-icon, #kb-top-banner, #color-matrix, #variants-panel, #drawer1, #emoji-panel, #stickers-panel, #tools-panel, #clipboard-panel, #settings-panel, #kb-msg-icon, .kb-prism-trigger')){document.getElementById('kb').style.display='none'}">
 <div id="msg-alert-popup">
@@ -969,6 +988,112 @@ async function decryptText(ciphertext, iv) {
     return '[encrypted]';
   }
 }
+/* ===== WHATSAPP STATUS ICONS & RELIABLE OUTBOX ===== */
+const STATUS_ICONS = {
+  pending:   `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`,
+  sent:      `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`,
+  delivered: `<svg viewBox="0 0 24 24"><polyline points="18 6 7 17 2 12"/><polyline points="22 6 11 17 9 15"/></svg>`,
+  read:      `<svg viewBox="0 0 24 24"><polyline points="18 6 7 17 2 12"/><polyline points="22 6 11 17 9 15"/></svg>`
+};
+
+function setMessageStatus(nodeOrDbId, status) {
+  const entry = (typeof globalMessageRegistry !== 'undefined')
+    ? globalMessageRegistry.find(m => m.id === nodeOrDbId || m.dbId === nodeOrDbId)
+    : null;
+  const domId = entry ? entry.id : nodeOrDbId;
+  if (entry) {
+    entry.status = status;
+    if (typeof saveChat === 'function') saveChat();
+  }
+  const wrapper = document.getElementById(domId);
+  if (!wrapper) return;
+  let badge = wrapper.querySelector('.msg-status');
+  if (!badge) {
+    const timeTag = wrapper.querySelector('.msg-time');
+    if (!timeTag) return;
+    badge = document.createElement('span');
+    badge.className = 'msg-status';
+    timeTag.appendChild(badge);
+  }
+  badge.className = 'msg-status ' + status;
+  badge.innerHTML = STATUS_ICONS[status] || STATUS_ICONS.pending;
+}
+
+function getOutbox() {
+  try { return JSON.parse(localStorage.getItem('ts_outbox') || '[]'); } catch (e) { return []; }
+}
+function saveOutbox(list) {
+  localStorage.setItem('ts_outbox', JSON.stringify(list));
+}
+
+async function flushOutbox() {
+  if (!supabaseReady || !supabaseClient) return;
+  const queue = getOutbox();
+  if (!queue.length) return;
+
+  const remaining = [];
+  for (const item of queue) {
+    try {
+      const { ciphertext, iv } = await encryptText(item.txt);
+      const { data, error } = await supabaseClient
+        .from('messages')
+        .insert({
+          room_id: TS_ROOM,
+          sender: TS_SENDER,
+          ciphertext,
+          iv,
+          hex: item.hex || null,
+          tone: item.tone || null,
+          status: 'sent'
+        })
+        .select('id')
+        .single();
+
+      if (error || !data) {
+        remaining.push(item);
+      } else {
+        const seenS = JSON.parse(localStorage.getItem('ts_seen_ids') || '[]');
+        if (!seenS.includes(data.id)) {
+          seenS.push(data.id);
+          localStorage.setItem('ts_seen_ids', JSON.stringify(seenS.slice(-500)));
+        }
+        const entry = globalMessageRegistry.find(m => m.id === item.nodeID);
+        if (entry) entry.dbId = data.id;
+        setMessageStatus(item.nodeID, 'sent');
+      }
+    } catch (e) {
+      remaining.push(item);
+    }
+  }
+  saveOutbox(remaining);
+}
+
+function queueOutgoingMessage(nodeID, txt, hex, tone) {
+  const queue = getOutbox();
+  queue.push({ nodeID, txt, hex, tone });
+  saveOutbox(queue);
+  setMessageStatus(nodeID, 'pending');
+  flushOutbox();
+}
+
+async function markIncomingAsRead() {
+  if (!supabaseReady || !supabaseClient || document.hidden) return;
+  await supabaseClient
+    .from('messages')
+    .update({ status: 'read' })
+    .eq('room_id', TS_ROOM)
+    .neq('sender', TS_SENDER)
+    .neq('status', 'read');
+}
+
+setInterval(flushOutbox, 4000);
+window.addEventListener('online', flushOutbox);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    flushOutbox();
+    markIncomingAsRead();
+  }
+});
 
 async function initSupabase() {
   try {
@@ -990,6 +1115,8 @@ async function initSupabase() {
     }
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     supabaseReady = true;
+    flushOutbox();
+markIncomingAsRead();
     // Realtime subscription
     supabaseClient
       .channel('messages:' + TS_ROOM)
@@ -1006,7 +1133,22 @@ if (row.id && seen.includes(row.id)) return;
 if (row.id) { seen.push(row.id); localStorage.setItem('ts_seen_ids', JSON.stringify(seen.slice(-500))); }
         const plain = await decryptText(row.ciphertext, row.iv);
         injectReceivedMessage(plain, row.hex || '#3a3a44', row.tone || 'Neutral', row.sender, row.created_at);
+        const nextStatus = document.hidden ? 'delivered' : 'read';
+await supabaseClient.from('messages').update({ status: nextStatus }).eq('id', row.id);
+
       })
+      .on('postgres_changes', {
+  event: 'UPDATE',
+  schema: 'public',
+  table: 'messages',
+  filter: 'room_id=eq.' + TS_ROOM
+}, (payload) => {
+  const row = payload.new;
+  if (row && row.sender === TS_SENDER && row.status) {
+    setMessageStatus(row.id, row.status);
+  }
+})
+
       .subscribe();
     // Load recent history
     const { data, error } = await supabaseClient
@@ -2114,8 +2256,7 @@ function processOutgoing() {
   attachToneListener(bubble, toneLabel);
 
   // Encrypt + send via Supabase (async, non-blocking)
-  pushEncryptedMessage(txt, activeToneColor || '#3a3a44', toneLabel);
-
+queueOutgoingMessage(nodeID, txt, activeToneColor || '#3a3a44', toneLabel);
   messageInput.value = '';
   updatePredictions('');
   messageInput.style.height = '42px';
